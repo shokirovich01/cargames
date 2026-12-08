@@ -494,15 +494,15 @@ function game(){
  // HAQIQIY FBX MASHINA MODELLARI
  const traffic=[];
 
+ // FBX fayllari GitHub repository bosh papkasida joylashgan.
+ // Cobalt ishlatilmaydi: faqat Onix, Gentra va Nexia 2.
  const modelFiles=[
-  "assets/models/cobalt.fbx",
-  "assets/models/onix.fbx",
-  "assets/models/gentra.fbx",
-  "assets/models/nexia2.fbx"
+  "./onix.fbx",
+  "./gentra.fbx",
+  "./nexia2.fbx"
  ];
 
  const loader=new FBXLoader();
-
  const loadedModels=[];
 
  const modelReady=Promise.all(modelFiles.map(url=>new Promise(resolve=>{
