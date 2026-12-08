@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>Tun yo'li</title>
+    <style>
+        :root {
+            --asfalt: #1d2026;
+            --chiziq: #f2b632;
+            --mashina: #38c6e8;
+            --fon: #0e1014;
+            --matn: #e9edf2;
+            --sust: #9aa4b2
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--fon);
+            color: var(--matn);
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            display: flex;
+            justify-content: center
+        }
+
+        #game {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px;
+            gap: 10px
+        }
+
+        #hud {
+            display: flex;
+            gap: 22px;
+            font-size: 18px;
+            align-items: center
+        }
+
+        #hud b {
+            font-size: 24px
+        }
+
+        #bar {
+            width: 120px;
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            overflow: hidden
+        }
+
+        #barfill {
+            height: 100%;
+            width: 100%;
+            background: #4bd37b;
+            transition: width .15s
+        }
+
+        canvas {
+            height: min(78vh, 640px);
+            aspect-ratio: 420/640;
+            background: var(--asfalt);
+            border-radius: 6px;
+            border: 2px solid #2c313a
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center
+        }
+
+        button {
+            font: inherit;
+            font-size: 17px;
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: 0;
+            background: var(--chiziq);
+            color: #1a1a1a;
+            cursor: pointer
+        }
+
+        button.alt {
+            background: #2c313a;
+            color: var(--matn)
+        }
+
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid var(--mashina);
+            outline-offset: 2px
+        }
+
+        input {
+            font: inherit;
+            padding: 9px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #181b21;
+            color: var(--matn);
+            width: min(340px, 90vw)
+        }
+
+        #qr img {
+            background: #fff;
+            padding: 8px;
+            border-radius: 6px
+        }
+
+        #url {
+            font-size: 12px;
+            color: var(--sust);
+            word-break: break-all;
+            max-width: 340px
+        }
+
+        #note {
+            font-size: 14px;
+            color: var(--sust);
+            max-width: 340px;
+            text-align: center
+        }
+
+        #pad {
+            display: none;
+            padding: 28px 20px;
+            text-align: center;
+            width: 100%;
+            max-width: 420px
+        }
+
+        #pad h2 {
+            margin: 0 0 8px
+        }
+
+        #tiltbar {
+            height: 14px;
+            background: #2c313a;
+            border-radius: 7px;
+            position: relative;
+            margin: 18px 0
+        }
+
+        #tiltdot {
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            width: 22px;
+            height: 22px;
+            margin-left: -11px;
+            background: var(--mashina);
+            border-radius: 50%
+        }
+
+        #padbtns {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+            margin-top: 16px
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game">
+        <div id="hud">
+            <span>Ball <b id="score">0</b></span>
+            <span>Jon <span id="bar"><span id="barfill"></span></span></span>
+            <span>Telefon: <b id="st">ulanmagan</b></span>
+        </div>
+        <canvas id="c" width="420" height="640"></canvas>
+        <div class="row">
+            <button id="link">Telefonni ulash</button>
+            <button id="restart" class="alt">Qayta boshlash</button>
+        </div>
+        <input id="hosted" placeholder="https://... (faylni joylagan manzilingiz)" style="display:none">
+        <div id="note"></div>
+        <div id="qr"></div>
+        <div id="url"></div>
+    </div>
+
+    <div id="pad">
+        <h2>Telefon boshqaruvi</h2>
+        <p id="msg">Telefonni tik ushlang va pastdagi tugmani bosing.</p>
+        <div id="tiltbar">
+            <div id="tiltdot"></div>
+        </div>
+        <div id="padbtns">
+            <button id="perm">Ruxsat berish va rulni yoqish</button>
+            <button id="center" class="alt" disabled>Rulni markazlash</button>
+            <button id="flip" class="alt">Yo'nalishni almashtirish</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script>
+        const $ = id => document.getElementById(id);
+        const hostId = new URLSearchParams(location.search).get('host');
+        if (hostId) startPhone(hostId); else startGame();
+
+        /* ---------------- TELEFON QISMI ---------------- */
+        function startPhone(id) {
+            $('game').style.display = 'none';
+            $('pad').style.display = 'block';
+
+            let conn = null, sign = 1, ready = false;
+            let latestGamma = 0, neutral = 0, sensorStarted = false;
+            let lastSent = 0;
+            const peer = new Peer();
+
+            peer.on('open', () => {
+                conn = peer.connect(id, { reliable: false });
+                conn.on('open', () => {
+                    ready = true;
+                    $('msg').textContent = 'Kompyuterga ulandi. Telefonni tekis ushlab, rulni markazlang.';
+                    $('center').disabled = false;
+                });
+                conn.on('close', () => {
+                    ready = false;
+                    $('msg').textContent = 'Aloqa uzildi. QR-kodni yangilab qayta ulang.';
+                });
+            });
+
+            peer.on('error', e => {
+                $('msg').textContent = 'Ulanish xatosi: ' +
+                    (e && e.type ? e.type : 'noma’lum') +
+                    '. Internet va QR-kodni tekshiring.';
+            });
+
+            $('flip').onclick = () => {
+                sign = -sign;
+                $('msg').textContent = 'Rul yo‘nalishi almashtirildi.';
+            };
+
+            $('center').onclick = () => {
+                neutral = latestGamma;
+                $('msg').textContent = 'Rul markazlandi. Endi telefonni chapga-o‘ngga eging.';
+                if (ready && conn && conn.open) conn.send({ steer: 0 });
+            };
+
+            $('perm').onclick = async () => {
+                try {
+                    if (typeof DeviceOrientationEvent === 'undefined') {
+                        $('msg').textContent = 'Bu brauzer telefon harakati sensorini qo‘llab-quvvatlamaydi.';
+                        return;
+                    }
+
+                    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                        const permission = await DeviceOrientationEvent.requestPermission();
+                        if (permission !== 'granted') {
+                            $('msg').textContent = 'Sensor ruxsati berilmadi. Safari sozlamalaridan Motion & Orientation Access ruxsatini tekshiring.';
+                            return;
+                        }
+                    }
+
+                    if (!window.isSecureContext && location.hostname !== 'localhost') {
+                        $('msg').textContent = 'Giroskop uchun HTTPS kerak. Saytni https:// manzilida oching.';
+                        return;
+                    }
+
+                    if (!sensorStarted) {
+                        addEventListener('deviceorientation', e => {
+                            const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+                            let gamma = Number.isFinite(e.gamma) ? e.gamma : 0;
+
+                            if (angle === 90) gamma = -(e.beta || 0);
+                            else if (angle === 270 || angle === -90) gamma = (e.beta || 0);
+
+                            latestGamma = gamma;
+                            const adjusted = gamma - neutral;
+                            let value = sign * adjusted / 30;
+
+                            if (Math.abs(value) < 0.045) value = 0;
+                            value = Math.max(-1, Math.min(1, value));
+
+                            $('tiltdot').style.left = (50 + value * 45) + '%';
+
+                            const now = performance.now();
+                            if (ready && conn && conn.open && now - lastSent > 35) {
+                                conn.send({ steer: value });
+                                lastSent = now;
+                            }
+                        });
+                        sensorStarted = true;
+                    }
+
+                    $('perm').style.display = 'none';
+                    $('msg').textContent = 'Sensor yoqildi. Telefonni tekis ushlab “Rulni markazlash”ni bosing.';
+                } catch (e) {
+                    $('msg').textContent = 'Sensorni yoqib bo‘lmadi. iPhone’da Safari va HTTPS orqali ochilganini tekshiring.';
+                }
+            };
+        }
+
+        /* ---------------- O'YIN QISMI ---------------- */
+        function startGame() {
+            const cv = $('c'), ctx = cv.getContext('2d');
+            const W = cv.width, H = cv.height, LANES = 4, LW = W / LANES;
+            const me = { x: W / 2, y: H - 100, w: 36, h: 64 };
+            let cars, score, hp, speed, steer, keys, over, hitCool, spawnT, last, phoneOn = false, roadY = 0;
+
+            function reset() {
+                cars = []; score = 0; hp = 100; speed = 4; steer = 0;
+                keys = { l: false, r: false }; over = false; hitCool = 0; spawnT = 20;
+                last = performance.now(); me.x = W / 2;
+            }
+            reset();
+
+            addEventListener('keydown', e => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') keys.l = true;
+                if (e.key === 'ArrowRight' || e.key === 'd') keys.r = true;
+                if (over && (e.key === 'Enter' || e.key === ' ')) reset();
+            });
+            addEventListener('keyup', e => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') keys.l = false;
+                if (e.key === 'ArrowRight' || e.key === 'd') keys.r = false;
+            });
+            $('restart').onclick = reset;
+
+            /* Telefonni ulash */
+            const isFile = location.protocol === 'file:';
+            if (isFile) {
+                $('hosted').style.display = 'block';
+                try { $('hosted').value = localStorage.getItem('poygaHost') || ''; } catch (e) { }
+                $('note').textContent = 'Telefon ishlashi uchun bu fayl https manzilda turishi kerak (masalan Netlify Drop yoki GitHub Pages). Manzilni shu yerga yozing. Telefonsiz klaviatura strelkalari bilan ham o\'ynash mumkin.';
+            }
+            $('link').onclick = () => {
+                let base = location.href.split('?')[0].split('#')[0];
+                if (isFile) {
+                    base = $('hosted').value.trim();
+                    if (!/^https:\/\//.test(base)) { $('note').textContent = 'Avval faylni https manzilga joylang va manzilni yuqoridagi katakka yozing.'; return; }
+                    try { localStorage.setItem('poygaHost', base); } catch (e) { }
+                }
+                const peer = new Peer();
+                peer.on('open', id => {
+                    const url = base + '?host=' + id;
+                    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+                    $('qr').innerHTML = qr.createImgTag(5, 8);
+                    $('url').textContent = url;
+                    $('note').textContent = 'iPhone kamerasi bilan QR-kodni skanerlang.';
+                });
+                peer.on('connection', conn => {
+                    phoneOn = true; $('st').textContent = 'ulandi';
+                    $('qr').innerHTML = ''; $('url').textContent = ''; $('note').textContent = '';
+                    conn.on('data', d => { if (d && typeof d.steer === 'number') steer = d.steer; });
+                    conn.on('close', () => { phoneOn = false; steer = 0; $('st').textContent = 'uzildi'; });
+                });
+                peer.on('error', e => { $('note').textContent = 'Ulanish serveriga yetib bo\'lmadi (xato: ' + (e && e.type ? e.type : 'noma\'lum') + '). Boshqa Wi-Fi yoki VPN bilan urinib ko\'ring.'; });
+            };
+
+            function spawn() {
+                const lane = Math.floor(Math.random() * LANES);
+                if (cars.some(c => Math.abs(c.x - (lane * LW + LW / 2)) < 5 && c.y < 160)) return;
+                const oncoming = lane < 2;
+                const v = oncoming ? speed + 1.5 + Math.random() * 2 : Math.max(0.8, speed - 1.5 - Math.random() * 1.5);
+                const pal = oncoming ? ['#e8505b', '#d9822b', '#c04fd1'] : ['#5fbf7a', '#e8e1c9', '#7a8cff'];
+                cars.push({ x: lane * LW + LW / 2, y: -80, w: 36, h: 64, v, oncoming, color: pal[Math.floor(Math.random() * pal.length)] });
+            }
+
+            function update(dt) {
+                const s = phoneOn ? steer : (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+                me.x += s * 7 * dt;
+                me.x = Math.max(me.w / 2 + 2, Math.min(W - me.w / 2 - 2, me.x));
+                speed = 4 + Math.min(6, score / 500);
+                roadY = (roadY + speed * dt) % 40;
+                spawnT -= dt;
+                if (spawnT <= 0) { spawn(); spawnT = Math.max(14, 50 - score / 50) * (0.6 + Math.random() * 0.8); }
+                hitCool -= dt;
+
+                for (const c of cars) {
+                    c.y += c.v * dt;
+                    const gapX = Math.abs(c.x - me.x) - (c.w + me.w) / 2;
+                    const overlapY = Math.abs(c.y - me.y) < (c.h + me.h) / 2;
+                    // Yaqin o'tish: oraliq qancha tor bo'lsa, shuncha ko'p ball
+                    if (overlapY && gapX > 0 && gapX < 45) {
+                        score += ((45 - gapX) / 45) * 1.2 * dt * (c.oncoming ? 1.6 : 1);
+                    }
+                    // To'qnashuv
+                    const dx = (c.w + me.w) / 2 - Math.abs(c.x - me.x);
+                    const dy = (c.h + me.h) / 2 - Math.abs(c.y - me.y);
+                    if (dx > 0 && dy > 0 && hitCool <= 0) {
+                        if (Math.min(dx, dy) >= 6) {                 // sal tegish hisobga olinmaydi
+                            const closing = c.oncoming ? c.v + speed : Math.abs(speed - c.v);
+                            hp -= Math.min(45, 12 + closing * 2.5);
+                            hitCool = 45; c.y = H + 300;
+                        }
+                    }
+                }
+                cars = cars.filter(c => c.y < H + 120);
+                score += 0.04 * dt;
+                if (hp <= 0) { hp = 0; over = true; }
+            }
+
+            function carShape(x, y, w, h, color, front) {
+                ctx.fillStyle = color;
+                ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 7); ctx.fill();
+                ctx.fillStyle = 'rgba(10,14,20,.65)';
+                const wy = front ? y - h / 2 + 10 : y + h / 2 - 28;
+                ctx.fillRect(x - w / 2 + 5, wy, w - 10, 18);
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, W, H);
+                // yo'l chiziqlari
+                for (let i = 1; i < LANES; i++) {
+                    if (i === 2) {
+                        ctx.fillStyle = '#f2b632';
+                        ctx.fillRect(i * LW - 4, 0, 3, H); ctx.fillRect(i * LW + 1, 0, 3, H);
+                    } else {
+                        ctx.fillStyle = '#5b6370';
+                        for (let y = -40 + roadY; y < H; y += 40) ctx.fillRect(i * LW - 1.5, y, 3, 20);
+                    }
+                }
+                // mening mashinam: faralar nuri
+                const g = ctx.createLinearGradient(0, me.y - 220, 0, me.y - 30);
+                g.addColorStop(0, 'rgba(255,240,180,0)'); g.addColorStop(1, 'rgba(255,240,180,.16)');
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.moveTo(me.x - 14, me.y - 30); ctx.lineTo(me.x - 60, me.y - 220);
+                ctx.lineTo(me.x + 60, me.y - 220); ctx.lineTo(me.x + 14, me.y - 30); ctx.fill();
+
+                for (const c of cars) carShape(c.x, c.y, c.w, c.h, c.color, !c.oncoming ? false : true);
+                carShape(me.x, me.y, me.w, me.h, hitCool > 0 && Math.floor(hitCool / 4) % 2 ? '#ffffff' : '#38c6e8', true);
+
+                $('score').textContent = Math.floor(score);
+                $('barfill').style.width = hp + '%';
+                $('barfill').style.background = hp > 50 ? '#4bd37b' : hp > 25 ? '#f2b632' : '#e8505b';
+
+                if (over) {
+                    ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, 0, W, H);
+                    ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+                    ctx.font = 'bold 34px sans-serif'; ctx.fillText('Yutqazdingiz', W / 2, H / 2 - 14);
+                    ctx.font = '22px sans-serif'; ctx.fillText('Ball: ' + Math.floor(score), W / 2, H / 2 + 22);
+                    ctx.font = '16px sans-serif'; ctx.fillText('Enter yoki "Qayta boshlash"', W / 2, H / 2 + 56);
+                }
+            }
+
+            function loop(t) {
+                const dt = Math.min(3, (t - last) / 16.67); last = t;
+                if (!over) update(dt);
+                draw();
+                requestAnimationFrame(loop);
+            }
+            requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+
+</html>
