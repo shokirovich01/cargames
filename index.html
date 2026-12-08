@@ -1,48 +1,51 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="uz">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tun yo'li — Cheksiz yo'l 3D</title>
+<title>Tun Yo'li 3D</title>
+
+<!-- MUHIM: Three.js import xaritasi -->
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+ }
+}
+</script>
+
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#f4f6f8;font-family:Arial,sans-serif}
+body{margin:0;overflow:hidden;background:#111;color:white;font-family:Arial}
 canvas{display:block}
-#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.panel{background:rgba(8,15,23,.78);border:1px solid #ffffff26;border-radius:13px;padding:10px 14px;backdrop-filter:blur(9px);box-shadow:0 8px 26px #0005}
-#speed{font-size:27px;font-weight:800;color:#f4bb37}
-small{color:#c0cbd6}
-#status{text-align:right}
-button{border:0;border-radius:11px;padding:12px 16px;background:#f2b632;color:#171717;font-weight:800;font-size:14px;cursor:pointer}
-button.alt{background:#2b3948;color:white}
-#connect{position:fixed;right:12px;top:102px}
-#qrbox{display:none;position:fixed;right:12px;top:155px;width:205px;padding:10px;background:white;color:#111;border-radius:12px;text-align:center;box-shadow:0 8px 30px #0008}
+button{border:0;border-radius:12px;padding:14px 19px;background:#f4b832;color:#111;font-weight:bold;font-size:15px;cursor:pointer;touch-action:manipulation}
+#hud{position:fixed;z-index:3;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.panel{background:#101820dd;padding:12px;border-radius:12px}
+#speed{font-size:25px;color:#ffc64c;font-weight:bold}
+#start{position:fixed;inset:0;z-index:20;background:#07111eeF;display:grid;place-items:center;padding:20px}
+#card{background:#172536;border:1px solid #ffffff30;border-radius:20px;padding:28px;text-align:center;width:min(450px,100%)}
+#card p{color:#c4d0dd;line-height:1.5}
+#loading{color:#ffc64c;font-size:13px;margin:15px}
+#connect{position:fixed;z-index:5;right:12px;bottom:12px}
+#qrbox{display:none;position:fixed;z-index:8;right:10px;bottom:70px;background:white;color:black;padding:10px;border-radius:12px;width:210px;text-align:center}
 #qr img{max-width:180px}
-#url{font-size:10px;word-break:break-all;margin:5px 0}
-#hint{position:fixed;bottom:12px;left:12px;padding:9px 12px;border-radius:10px;background:#08111dcc;color:#d2dbe4;font-size:12px}
-#start{position:fixed;inset:0;display:grid;place-items:center;background:#050a12b9;padding:18px;z-index:10}
-#card{width:min(500px,100%);padding:25px;background:#111d2a;border:1px solid #ffffff2c;border-radius:20px;text-align:center;box-shadow:0 20px 70px #0009}
-#card p{color:#c1ccd8;line-height:1.5}
-@media(max-width:700px){
-#hud{top:7px;left:7px;right:7px}
-.panel{padding:8px 10px}
-#speed{font-size:22px}
-#connect{top:auto;bottom:12px;right:10px}
-#hint{display:none}
-#qrbox{top:auto;bottom:72px;right:8px}
-}
+#crash{display:none;position:fixed;z-index:30;inset:0;background:#000d;place-items:center}
+#crash div{background:#172536;padding:30px;border-radius:20px;text-align:center}
+#hint{position:fixed;bottom:12px;left:12px;background:#111c;padding:10px;border-radius:9px;font-size:12px}
+@media(max-width:650px){#hint{display:none}#hud{top:5px;left:5px;right:5px}}
 </style>
 </head>
+
 <body>
 
 <div id="hud">
  <div class="panel">
   <small>TEZLIK</small>
-  <div><span id="speed">0</span> <small>km/soat</small></div>
+  <div><span id="speed">0</span> km/soat</div>
  </div>
- <div class="panel" id="status">
+ <div class="panel" style="text-align:right">
   <b>TUN YO'LI 3D</b><br>
-  <small>Cheksiz to'g'ri yo'l</small><br>
   <small id="phoneStatus">Telefon: ulanmagan</small>
  </div>
 </div>
@@ -53,346 +56,219 @@ button.alt{background:#2b3948;color:white}
 
 <div id="qrbox">
  <div id="qr"></div>
- <div id="url"></div>
- <button class="alt" id="close">Yopish</button>
+ <p id="url" style="font-size:10px;word-break:break-all"></p>
+ <button id="close">Yopish</button>
 </div>
 
-<div id="hint">W / ↑ — gaz · S / ↓ — tormoz · A,D / ←,→ — rul</div>
-
-<div id="crash" style="display:none;position:fixed;inset:0;z-index:20;background:#05080bdc;place-items:center;padding:20px">
- <div style="width:min(440px,100%);background:#172332;border:1px solid #ff656588;border-radius:20px;padding:26px;text-align:center;box-shadow:0 18px 70px #000b">
-  <div style="font-size:48px">💥</div>
-  <h1 style="color:#ff7777;margin:8px 0">AVARIYA!</h1>
-  <p style="color:#d1dbe4;line-height:1.5">Mashina shikastlandi. To‘qnashuv sababli o‘yin tugadi.</p>
-  <button id="restart">QAYTA BOSHLASH</button>
- </div>
-</div>
+<div id="hint">W/↑ Gaz | S/↓ Tormoz | A/D Rul</div>
 
 <div id="start">
  <div id="card">
   <h1>🚘 TUN YO'LI 3D</h1>
-  <p>Cheksiz 4 polosali yo'lda haydang. 2 ta yo'lak siz bilan, 2 tasi qarshi yo'nalishda.</p>
-  <p>Telefonni QR orqali ulang: giroskop rul, gaz va tormoz telefon ekranida.</p>
+  <p>4 polosali cheksiz magistral yo'lda haydang.</p>
+  <p>Telefonni giroskop orqali rul sifatida ishlating.</p>
   <button id="begin">HAYDASHNI BOSHLASH</button>
+  <div id="loading">O'yin yuklanmoqda...</div>
+ </div>
+</div>
+
+<div id="crash">
+ <div>
+  <h1 style="color:#ff6666">💥 AVARIYA!</h1>
+  <p>To'qnashuv sodir bo'ldi.</p>
+  <button id="restart">QAYTA BOSHLASH</button>
  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 
+<!-- Tugma modul yuklanmasa ham ishlaydi -->
+<script>
+document.getElementById("begin").onclick=function(){
+ document.getElementById("start").style.display="none";
+ window.gameStarted=true;
+};
+</script>
+
 <script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { FBXLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js";
+import * as THREE from "three";
+import {FBXLoader} from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js";
 
 const $=id=>document.getElementById(id);
-const host=new URLSearchParams(location.search).get('host');
+const host=new URLSearchParams(location.search).get("host");
 
-if(host)phone(host);
-else game();
+if(host){
+ startPhone(host);
+}else{
+ try{
+  startGame();
+ }catch(e){
+  console.error(e);
+  $("loading").textContent="Xatolik: "+e.message;
+ }
+}
 
-function phone(hostId){
+function startPhone(hostId){
  document.body.innerHTML=`
- <main style="min-height:100vh;background:linear-gradient(150deg,#111e2d,#070b11);color:white;font-family:Arial;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;gap:14px">
- <h2>📱 TUN YO'LI — TELEFON RULI</h2>
- <p id="msg" style="color:#c3cfdb">Kompyuterga ulanmoqda...</p>
- <div style="width:min(82vw,340px);height:18px;border-radius:30px;background:#344252;position:relative">
- <i id="needle" style="position:absolute;left:50%;top:-4px;width:26px;height:26px;border-radius:50%;background:#40c9e8;transform:translateX(-50%);box-shadow:0 0 14px #40c9e8"></i>
- </div>
- <div style="display:flex;gap:10px">
+ <div style="min-height:100vh;background:#101b29;color:white;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:20px;text-align:center;font-family:Arial">
+ <h2>📱 TELEFON RULI</h2>
+ <p id="msg">Kompyuterga ulanmoqda...</p>
  <button id="sensor">GIROSKOPNI YOQISH</button>
- <button id="zero" style="background:#344252;color:white">MARKAZLASH</button>
+ <button id="zero" style="background:#35485e;color:white">RULNI MARKAZLASH</button>
+ <div style="display:flex;gap:15px;margin-top:20px">
+ <button id="brake" style="height:110px;width:120px;background:#384a60;color:white;touch-action:none">TORMOZ</button>
+ <button id="gas" style="height:110px;width:120px;touch-action:none">GAZ</button>
  </div>
- <div style="display:flex;gap:18px;margin-top:16px">
- <button id="brake" style="width:125px;height:105px;background:#344252;color:white;font-size:17px;touch-action:none">TORMOZ</button>
- <button id="gas" style="width:125px;height:105px;font-size:19px;touch-action:none">GAZ</button>
- </div>
- <small style="color:#aebdca;max-width:330px;line-height:1.5">Telefonni rul kabi ushlang. Chap-o'ngga egib buriling. Gaz yoki tormozni bosib turing.</small>
- </main>`;
+ <p style="color:#b9c9d8">Telefonni yonboshlatib chap-o'ngga eging.</p>
+ </div>`;
 
- let conn,connected=false,gamma=0,center=0,gas=false,brake=false,last=0;
+ let conn=null,connected=false;
+ let gamma=0,center=0,gas=false,brake=false;
 
  const peer=new Peer();
 
- peer.on('open',()=>{
+ peer.on("open",()=>{
   conn=peer.connect(hostId,{reliable:false});
-
-  conn.on('open',()=>{
+  conn.on("open",()=>{
    connected=true;
-   $('msg').textContent='Kompyuterga ulandi ✓ Rulni markazlang';
+   $("msg").textContent="Kompyuterga ulandi ✓";
+   send();
   });
-
-  conn.on('close',()=>{
+  conn.on("close",()=>{
    connected=false;
-   $('msg').textContent='Aloqa uzildi. QR-kodni qayta skanerlang.';
+   $("msg").textContent="Aloqa uzildi";
   });
  });
+ peer.on("error",e=>$("msg").textContent="Ulanish xatosi: "+e.type);
 
- peer.on('error',e=>$('msg').textContent='Ulanish xatosi: '+e.type);
-
- const send=()=>{
-  if(connected&&conn&&conn.open)
+ function send(){
+  if(connected&&conn?.open){
    conn.send({
     steer:Math.max(-1,Math.min(1,(gamma-center)/25)),
-    gas,
-    brake
+    gas,brake
    });
- };
+  }
+ }
 
- $('zero').onclick=()=>{
+ $("zero").onclick=()=>{
   center=gamma;
   send();
-  $('msg').textContent='Rul markazlandi';
  };
 
- function hold(id,key){
+ function hold(id,type){
   const el=$(id);
-
-  el.onpointerdown=e=>{
-   e.preventDefault();
-   el.setPointerCapture(e.pointerId);
-   if(key==='gas')gas=true;
-   else brake=true;
-   send();
-  };
-
   const stop=()=>{
-   if(key==='gas')gas=false;
+   if(type==="gas")gas=false;
    else brake=false;
    send();
   };
-
+  el.onpointerdown=e=>{
+   e.preventDefault();
+   el.setPointerCapture(e.pointerId);
+   if(type==="gas")gas=true;
+   else brake=true;
+   send();
+  };
   el.onpointerup=stop;
   el.onpointercancel=stop;
   el.onlostpointercapture=stop;
  }
+ hold("gas","gas");
+ hold("brake","brake");
 
- hold('gas','gas');
- hold('brake','brake');
-
- $('sensor').onclick=async()=>{
+ $("sensor").onclick=async()=>{
   try{
-   if(!isSecureContext)throw Error('HTTPS orqali oching');
-
-   if(typeof DeviceOrientationEvent==='undefined')
-    throw Error('Giroskop mavjud emas');
-
-   if(typeof DeviceOrientationEvent.requestPermission==='function'){
+   if(!isSecureContext)throw Error("HTTPS kerak");
+   if(typeof DeviceOrientationEvent.requestPermission==="function"){
     const p=await DeviceOrientationEvent.requestPermission();
-    if(p!=='granted')throw Error('Sensor ruxsati berilmadi');
+    if(p!=="granted")throw Error("Sensor ruxsati yo'q");
    }
-
-   addEventListener('deviceorientation',e=>{
+   addEventListener("deviceorientation",e=>{
     if(e.gamma===null)return;
-
-    const angle=(screen.orientation&&typeof screen.orientation.angle==='number')
-     ?screen.orientation.angle:(window.orientation||0);
-
-    gamma=(Math.abs(angle)%180===90)?(e.beta??e.gamma):(e.gamma??0);
-
-    const v=Math.max(-1,Math.min(1,(gamma-center)/25));
-    $('needle').style.left=(50+v*45)+'%';
-
-    if(performance.now()-last>30){
-     send();
-     last=performance.now();
-    }
+    const angle=screen.orientation?.angle??window.orientation??0;
+    gamma=Math.abs(angle)%180===90?(e.beta??0):(e.gamma??0);
+    send();
    });
-
-   $('sensor').textContent='GIROSKOP YOQILDI';
-   $('msg').textContent='Tayyor! Telefonni chap-o‘ngga eging.';
-
-  }catch(e){
-   $('msg').textContent=e.message||'Giroskopni yoqib bo‘lmadi';
-  }
+   $("sensor").textContent="GIROSKOP YOQILDI";
+   $("msg").textContent="Telefonni egib boshqaring";
+  }catch(e){$("msg").textContent=e.message;}
  };
 }
 
-function game(){
+function startGame(){
 
  const scene=new THREE.Scene();
- scene.background=new THREE.Color(0x9dbbd1);
- scene.fog=new THREE.Fog(0x9dbbd1,100,360);
+ scene.background=new THREE.Color(0x9ebbd1);
+ scene.fog=new THREE.Fog(0x9ebbd1,100,350);
 
- const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,650);
+ const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);
  camera.position.set(2.75,1.55,0);
 
- const renderer=new THREE.WebGLRenderer({antialias:true});
+ const renderer=new THREE.WebGLRenderer({antialias:false});
  renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
- renderer.shadowMap.enabled=false;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.2));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.12;
  document.body.appendChild(renderer.domElement);
 
- scene.add(new THREE.HemisphereLight(0xe5f1ff,0x414b42,2.0));
-
- const sun=new THREE.DirectionalLight(0xffedcf,2.4);
- sun.position.set(-35,65,-45);
- sun.castShadow=false;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x445044,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2);
+ sun.position.set(-30,50,-40);
  scene.add(sun);
 
- const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({
-  color:c,roughness:r,metalness:m
- });
+ const material=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.8});
+ const asphalt=material(0x30343a);
+ const grass=material(0x526c4b);
+ const white=material(0xffffff);
+ const yellow=material(0xffcf50);
 
- const asphalt=mat(0x30343a,.94);
- const yellow=mat(0xf4c34f,.7);
- const white=mat(0xe6e4dc,.75);
- const grass=mat(0x53694b);
- const concrete=mat(0x777f83);
- const metal=mat(0x59636b,.45,.7);
+ const SEG=180,COUNT=4;
+ const roads=[];
 
- const SEG=180,COUNT=4,roadParts=[];
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(500,1000),grass);
+ floor.rotation.x=-Math.PI/2;
+ floor.position.set(0,-.15,-300);
+ scene.add(floor);
 
- const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(500,1200),grass
- );
- ground.rotation.x=-Math.PI/2;
- ground.position.set(0,-.2,-350);
- scene.add(ground);
-
- function makeRoadSegment(z){
+ function roadSegment(z){
   const g=new THREE.Group();
   g.position.z=z;
 
-  const road=new THREE.Mesh(
-   new THREE.PlaneGeometry(22,SEG),asphalt
-  );
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(22,SEG),asphalt);
   road.rotation.x=-Math.PI/2;
-  road.position.y=-.06;
+  road.position.y=-.05;
   g.add(road);
 
-  for(const s of [-1,1]){
-   const shoulder=new THREE.Mesh(
-    new THREE.PlaneGeometry(5,SEG),concrete
-   );
-   shoulder.rotation.x=-Math.PI/2;
-   shoulder.position.set(s*13.5,-.07,0);
-   g.add(shoulder);
-
-   const verge=new THREE.Mesh(
-    new THREE.PlaneGeometry(25,SEG),grass
-   );
-   verge.rotation.x=-Math.PI/2;
-   verge.position.set(s*28,-.09,0);
-   g.add(verge);
-
-   const rail=new THREE.Mesh(
-    new THREE.BoxGeometry(.16,.7,SEG),metal
-   );
-   rail.position.set(s*11.35,.45,0);
-   g.add(rail);
-
-   for(let zz=-SEG/2+10;zz<SEG/2;zz+=42){
-    const post=new THREE.Mesh(
-     new THREE.BoxGeometry(.18,.8,.18),metal
-    );
-    post.position.set(s*11.35,.4,zz);
-    g.add(post);
-
-    const pole=new THREE.Mesh(
-     new THREE.CylinderGeometry(.09,.13,6,8),metal
-    );
-    pole.position.set(s*17,3,zz);
-    g.add(pole);
-
-    const arm=new THREE.Mesh(
-     new THREE.BoxGeometry(2.2,.12,.12),metal
-    );
-    arm.position.set(s*16,5.8,zz);
-    g.add(arm);
-
-    const lamp=new THREE.Mesh(
-     new THREE.BoxGeometry(.65,.16,.35),
-     new THREE.MeshStandardMaterial({
-      color:0xffe5ad,
-      emissive:0xffc76c,
-      emissiveIntensity:.45
-     })
-    );
-    lamp.position.set(s*15,5.7,zz);
-    g.add(lamp);
-
-    const treeTrunk=new THREE.Mesh(
-     new THREE.CylinderGeometry(.18,.25,2.5,8),
-     mat(0x59432f)
-    );
-    treeTrunk.position.set(s*(22+Math.random()*3),1.25,zz+8);
-    g.add(treeTrunk);
-
-    const treeTop=new THREE.Mesh(
-     new THREE.SphereGeometry(2.0,10,8),
-     mat(0x326344)
-    );
-    treeTop.position.set(s*(22+Math.random()*3),3.5,zz+8);
-    g.add(treeTop);
-   }
-  }
-
-  // 4 ta yo'lakni ajratuvchi chiziqlar
   for(const x of [-5.5,5.5]){
-   for(let zz=-SEG/2+5;zz<SEG/2;zz+=18){
-    const dash=new THREE.Mesh(
-     new THREE.PlaneGeometry(.14,8),white
-    );
-    dash.rotation.x=-Math.PI/2;
-    dash.position.set(x,.005,zz);
-    g.add(dash);
+   for(let z=-88;z<90;z+=18){
+    const line=new THREE.Mesh(new THREE.PlaneGeometry(.13,8),white);
+    line.rotation.x=-Math.PI/2;
+    line.position.set(x,0,z);
+    g.add(line);
    }
   }
 
-  // Qarama-qarshi yo'nalish chizig'i
-  for(const x of [-.16,.16]){
-   const mid=new THREE.Mesh(
-    new THREE.PlaneGeometry(.13,SEG),yellow
-   );
-   mid.rotation.x=-Math.PI/2;
-   mid.position.set(x,.008,0);
-   g.add(mid);
-  }
-
-  for(const x of [-10.2,10.2]){
-   const edge=new THREE.Mesh(
-    new THREE.PlaneGeometry(.16,SEG),white
-   );
-   edge.rotation.x=-Math.PI/2;
-   edge.position.set(x,.006,0);
-   g.add(edge);
+  for(const x of [-.15,.15]){
+   const line=new THREE.Mesh(new THREE.PlaneGeometry(.14,SEG),yellow);
+   line.rotation.x=-Math.PI/2;
+   line.position.set(x,.01,0);
+   g.add(line);
   }
 
   for(const s of [-1,1]){
-   for(let i=0;i<2;i++){
-    const w=9+Math.random()*12;
-    const h=14+Math.random()*38;
-    const d=12+Math.random()*10;
+   const side=new THREE.Mesh(new THREE.PlaneGeometry(25,SEG),grass);
+   side.rotation.x=-Math.PI/2;
+   side.position.set(s*23,-.1,0);
+   g.add(side);
 
-    const b=new THREE.Mesh(
-     new THREE.BoxGeometry(w,h,d),
-     mat([0x7b8991,0x9b9a91,0x687984,0xa5a49b][Math.floor(Math.random()*4)])
-    );
+   for(let z=-80;z<90;z+=40){
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,2.5,7),material(0x59432f));
+    trunk.position.set(s*18,1.2,z);
+    g.add(trunk);
 
-    b.position.set(
-     s*(39+i*16+Math.random()*5),
-     h/2-.1,
-     -SEG/2+Math.random()*SEG
-    );
-
-    g.add(b);
-
-    const windows=new THREE.Mesh(
-     new THREE.PlaneGeometry(w*.65,h*.72),
-     new THREE.MeshBasicMaterial({
-      color:0xffdda0,
-      transparent:true,
-      opacity:.45
-     })
-    );
-
-    windows.position.set(
-     b.position.x,b.position.y,b.position.z+d/2+.015
-    );
-    g.add(windows);
+    const leaves=new THREE.Mesh(new THREE.SphereGeometry(2.1,8,7),material(0x28633d));
+    leaves.position.set(s*18,3.5,z);
+    g.add(leaves);
    }
   }
 
@@ -400,324 +276,205 @@ function game(){
   return g;
  }
 
- for(let i=0;i<COUNT;i++)
-  roadParts.push(makeRoadSegment(-i*SEG));
+ for(let i=0;i<COUNT;i++)roads.push(roadSegment(-i*SEG));
 
- // HAYDOVCHI SALONI
+ // SALON
  const cabin=new THREE.Group();
  camera.add(cabin);
  scene.add(camera);
 
- const interior=mat(0x171b20,.42);
- const dashmat=mat(0x252b31,.42);
- const leather=mat(0x080a0d,.28);
- const chrome=mat(0x929ca4,.25,.72);
-
- const dash=new THREE.Mesh(
-  new THREE.BoxGeometry(2.75,.42,.8),dashmat
- );
+ const dark=material(0x191e24);
+ const dash=new THREE.Mesh(new THREE.BoxGeometry(2.8,.42,.8),material(0x292f35));
  dash.position.set(0,-.91,-1.18);
  cabin.add(dash);
 
- const hood=new THREE.Mesh(
-  new THREE.BoxGeometry(2.0,.14,1.35),
-  mat(0x263746,.3,.4)
- );
- hood.position.set(0,-1.05,-2.02);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(2,.13,1.3),material(0x253849));
+ hood.position.set(0,-1.08,-2);
  cabin.add(hood);
 
  const steering=new THREE.Group();
  steering.position.set(0,-.66,-1.43);
  cabin.add(steering);
 
- const ring=new THREE.Mesh(
-  new THREE.TorusGeometry(.31,.052,14,56),leather
- );
- steering.add(ring);
+ const wheel=new THREE.Mesh(new THREE.TorusGeometry(.31,.05,12,40),dark);
+ steering.add(wheel);
 
  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
-  const sp=new THREE.Mesh(
-   new THREE.BoxGeometry(.055,.45,.055),chrome
-  );
-  sp.rotation.z=a;
-  steering.add(sp);
+  const spoke=new THREE.Mesh(new THREE.BoxGeometry(.045,.43,.05),material(0x9ca6ad));
+  spoke.rotation.z=a;
+  steering.add(spoke);
  }
-
- const hub=new THREE.Mesh(
-  new THREE.CylinderGeometry(.105,.105,.07,24),
-  mat(0x323b44,.3,.5)
- );
- hub.rotation.x=Math.PI/2;
- steering.add(hub);
-
- const dashScreen=new THREE.Mesh(
-  new THREE.PlaneGeometry(.58,.18),
-  new THREE.MeshBasicMaterial({color:0x103443})
- );
- dashScreen.position.set(0,-.75,-.765);
- cabin.add(dashScreen);
 
  for(const s of [-1,1]){
-  const p=new THREE.Mesh(
-   new THREE.BoxGeometry(.09,1.45,.1),interior
-  );
-  p.position.set(s*1.27,-.02,-1.15);
-  p.rotation.z=s*.08;
-  cabin.add(p);
+  const pillar=new THREE.Mesh(new THREE.BoxGeometry(.09,1.4,.1),dark);
+  pillar.position.set(s*1.25,0,-1.15);
+  cabin.add(pillar);
  }
 
- const roofEdge=new THREE.Mesh(
-  new THREE.BoxGeometry(2.6,.12,.18),interior
- );
- roofEdge.position.set(0,.72,-1.15);
- cabin.add(roofEdge);
-
- const mirror=new THREE.Mesh(
-  new THREE.BoxGeometry(.42,.12,.1),
-  mat(0x11161b,.25,.5)
- );
- mirror.position.set(0,.55,-1.5);
- cabin.add(mirror);
-
- const crackMat=new THREE.LineBasicMaterial({
-  color:0xd9e8ef,transparent:true,opacity:.8
- });
-
- const crackGroup=new THREE.Group();
- crackGroup.position.set(0,.12,-1.0);
- cabin.add(crackGroup);
-
- for(const pts of [
-  [[-.45,.25,0],[-.15,.05,0],[.02,.18,0],[.35,.1,0]],
-  [[.02,.18,0],[.15,.42,0],[.32,.52,0]],
-  [[.02,.18,0],[-.08,.42,0],[-.3,.55,0]],
-  [[.02,.18,0],[.05,-.08,0],[.28,-.25,0]]
- ]){
-  const geo=new THREE.BufferGeometry().setFromPoints(
-   pts.map(v=>new THREE.Vector3(...v))
-  );
-  crackGroup.add(new THREE.Line(geo,crackMat));
- }
-
- crackGroup.visible=false;
-
- // HAQIQIY FBX MASHINA MODELLARI
  const traffic=[];
-
- const modelFiles=[
-  "./onix.fbx",
-  "./gentra.fbx",
-  "./nexia2.fbx"
- ];
-
+ const forward=[2.75,8.25];
+ const reverse=[-2.75,-8.25];
  const loader=new FBXLoader();
+ const files=["onix.fbx","gentra.fbx","nexia2.fbx"];
+ let models=[];
 
- const modelReady=Promise.all(modelFiles.map(url=>new Promise(resolve=>{
-  loader.load(url,obj=>{
-   obj.traverse(child=>{
-    if(child.isMesh){
-     child.castShadow=false;
-     child.receiveShadow=false;
-
-     if(child.material){
-      child.material=child.material.clone();
-      if(child.material.roughness!==undefined)
-       child.material.roughness=Math.min(child.material.roughness,.72);
-     }
+ Promise.all(files.map(url=>new Promise(resolve=>{
+  loader.load("./"+url,obj=>{
+   obj.traverse(c=>{
+    if(c.isMesh){
+     c.castShadow=false;
+     c.receiveShadow=false;
     }
    });
-
-   obj.updateMatrixWorld(true);
-
    const box=new THREE.Box3().setFromObject(obj);
    const size=box.getSize(new THREE.Vector3());
-   const maxDim=Math.max(size.x,size.y,size.z);
-
-   if(maxDim>0)obj.scale.setScalar(4.35/maxDim);
-
+   const max=Math.max(size.x,size.y,size.z);
+   if(max>0)obj.scale.setScalar(4.2/max);
    obj.updateMatrixWorld(true);
-
-   const scaledBox=new THREE.Box3().setFromObject(obj);
-   const center=scaledBox.getCenter(new THREE.Vector3());
-
-   obj.position.sub(center);
-   obj.position.y+=.42;
-
+   const b=new THREE.Box3().setFromObject(obj);
+   obj.position.sub(b.getCenter(new THREE.Vector3()));
+   obj.position.y+=.4;
    resolve(obj);
-  },undefined,err=>{
-   console.warn("FBX model yuklanmadi:",url,err);
-   resolve(null);
+  },undefined,()=>resolve(null));
+ })))).then(result=>{
+  models=result.filter(Boolean);
+  traffic.forEach(addModel);
+  $("loading").textContent=models.length
+   ?models.length+" ta mashina modeli yuklandi ✓"
+   :"Standart mashina grafikasi ishlatilmoqda";
+ }).catch(e=>{
+  $("loading").textContent="Mashina modellari yuklanmadi";
+ });
+
+ const colors=[0xffffff,0x172e53,0xa52228,0x777777,0xc7a347,0x222222,0x285b43];
+
+ function addModel(t){
+  if(t.added||!models.length)return;
+  const model=models[t.index%models.length].clone(true);
+  // FBX modeli old tomoni +Z deb qabul qilinadi
+  model.rotation.y=t.direction===1?Math.PI:0;
+  const paint=new THREE.Color(colors[t.index%colors.length]);
+  model.traverse(c=>{
+   if(c.isMesh&&c.material){
+    const ms=Array.isArray(c.material)?c.material:[c.material];
+    ms.forEach(m=>{
+     if(m.color)m.color.multiply(paint);
+    });
+   }
   });
- })));
+  t.g.add(model);
+  t.added=true;
+ }
 
- const paintColors=[
-  0xe8e8e8,0x171b22,0x173f75,0x9b2024,
-  0x777b80,0xc6a34a,0x285b43,0xeeeeee
- ];
+ function fallbackCar(g,color){
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.65,4),material(color));
+  body.position.y=.65;
+  g.add(body);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.5,.65,1.9),material(0x303b49));
+  roof.position.set(0,1.2,0);
+  g.add(roof);
+ }
 
- const lanesForward=[2.75,8.25];
- const lanesReverse=[-2.75,-8.25];
-
- function makeTraffic(z,lane,direction,index){
+ function createCar(z,lane,direction,index){
   const g=new THREE.Group();
   g.position.set(lane,0,z);
   scene.add(g);
 
-  const item={
+  const t={
    g,
-   v:8+Math.random()*13,
    direction,
-   modelIndex:index%modelFiles.length
+   v:8+Math.random()*15,
+   index,
+   added:false
   };
+  traffic.push(t);
 
-  traffic.push(item);
-
-  modelReady.then(models=>{
-   const model=models[item.modelIndex]||models.find(Boolean);
-   if(!model)return;
-
-   const clone=model.clone(true);
-
-   // Yo'nalish bo'yicha modelning old-orqa ko'rinishi.
-   clone.rotation.y=direction===1?0:Math.PI;
-
-   const paint=paintColors[Math.floor(Math.random()*paintColors.length)];
-
-   clone.traverse(child=>{
-    if(child.isMesh&&child.material){
-     const materials=Array.isArray(child.material)
-      ?child.material:[child.material];
-
-     materials.forEach(m=>{
-      if(m.color)m.color.multiply(new THREE.Color(paint));
-     });
-    }
-   });
-
-   g.add(clone);
-  });
+  fallbackCar(g,colors[index%colors.length]);
+  if(models.length)addModel(t);
  }
 
- // 4 ta yo'lak: 2 ta oldinga, 2 ta qarshi
  for(let i=0;i<16;i++){
-  const forward=i%2===0;
-  const lanes=forward?lanesForward:lanesReverse;
-
-  makeTraffic(
-   -45-i*39,
-   lanes[Math.floor(Math.random()*2)],
-   forward?1:-1,
-   i
-  );
+  const direction=i%2===0?1:-1;
+  const lanes=direction===1?forward:reverse;
+  createCar(-45-i*40,lanes[i%2],direction,i);
  }
 
- let speed=0;
- let steer=0;
- let phone=false;
- let phoneGas=false;
- let phoneBrake=false;
- let carX=2.75;
- let crashed=false;
-
+ let speed=0,carX=2.75,steer=0;
+ let phone=false,gas=false,brake=false,crashed=false;
  const keys={};
 
- addEventListener('keydown',e=>{
-  keys[e.key.toLowerCase()]=true;
- });
+ addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+ addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 
- addEventListener('keyup',e=>{
-  keys[e.key.toLowerCase()]=false;
- });
-
- $('begin').onclick=()=>$('start').style.display='none';
-
- // TELEFON ALOQASI
- let gamePeer=null;
- let activeConnection=null;
+ // TELEFON ULANISHI - peer saqlanadi, qayta boshlaganda o'chmaydi
+ let peer=null,connection=null;
 
  function connect(){
-  if(gamePeer){
-   if(gamePeer.destroyed)gamePeer=null;
-   else{
-    if(gamePeer.id){
-     showQR(gamePeer.id);
-     return;
-    }
-    return;
-   }
+  if(peer&&!peer.destroyed){
+   if(peer.id)showQR(peer.id);
+   return;
   }
 
-  gamePeer=new Peer();
+  peer=new Peer();
 
-  gamePeer.on('open',id=>{
-   showQR(id);
-  });
+  peer.on("open",id=>showQR(id));
 
-  gamePeer.on('connection',conn=>{
-   if(activeConnection&&activeConnection.open){
+  peer.on("connection",conn=>{
+   if(connection?.open){
     conn.close();
     return;
    }
 
-   activeConnection=conn;
+   connection=conn;
    phone=true;
+   $("phoneStatus").textContent="Telefon: ulandi ✓";
+   $("qrbox").style.display="none";
 
-   $('phoneStatus').textContent='Telefon: ulandi ✓';
-   $('qrbox').style.display='none';
-
-   conn.on('data',d=>{
-    if(typeof d.steer==='number')steer=d.steer;
-    phoneGas=!!d.gas;
-    phoneBrake=!!d.brake;
+   conn.on("data",d=>{
+    if(typeof d.steer==="number")steer=d.steer;
+    gas=!!d.gas;
+    brake=!!d.brake;
    });
 
-   conn.on('close',()=>{
+   conn.on("close",()=>{
     phone=false;
-    steer=0;
-    phoneGas=false;
-    phoneBrake=false;
-    activeConnection=null;
-    $('phoneStatus').textContent='Telefon: uzildi';
+    connection=null;
+    gas=false;
+    brake=false;
+    $("phoneStatus").textContent="Telefon: uzildi";
    });
   });
 
-  gamePeer.on('error',e=>{
-   $('phoneStatus').textContent='Ulanish xatosi: '+e.type;
+  peer.on("error",e=>{
+   $("phoneStatus").textContent="Ulanish xatosi: "+e.type;
   });
  }
 
  function showQR(id){
-  const u=location.href.split('?')[0]+'?host='+id;
-  const q=qrcode(0,'M');
-
-  q.addData(u);
+  const url=location.href.split("?")[0]+"?host="+id;
+  const q=qrcode(0,"M");
+  q.addData(url);
   q.make();
-
-  $('qr').innerHTML=q.createImgTag(5,8);
-  $('url').textContent=u;
-  $('qrbox').style.display='block';
+  $("qr").innerHTML=q.createImgTag(5,8);
+  $("url").textContent=url;
+  $("qrbox").style.display="block";
  }
 
- $('link').onclick=connect;
- $('close').onclick=()=>$('qrbox').style.display='none';
+ $("link").onclick=connect;
+ $("close").onclick=()=>$("qrbox").style.display="none";
 
- // AVARIYADAN KEYIN QAYTA BOSHLASH
- $('restart').onclick=()=>{
+ // AVARIYA
+ function restart(){
   crashed=false;
   speed=0;
-  steer=0;
-  phoneGas=false;
-  phoneBrake=false;
   carX=2.75;
+  gas=false;
+  brake=false;
+  $("crash").style.display="none";
+  $("phoneStatus").textContent=phone?"Telefon: ulandi ✓":"Telefon: ulanmagan";
+ }
 
-  camera.position.set(carX,1.55,0);
-  crackGroup.visible=false;
-  $('crash').style.display='none';
-
-  $('phoneStatus').textContent=phone
-   ?'Telefon: ulandi ✓'
-   :'Telefon: ulanmagan';
- };
+ $("restart").onclick=restart;
 
  const clock=new THREE.Clock();
 
@@ -727,7 +484,6 @@ function game(){
   const dt=Math.min(clock.getDelta(),.04);
 
   if(crashed){
-   speed=0;
    renderer.render(scene,camera);
    return;
   }
@@ -737,72 +493,44 @@ function game(){
    (keys.d||keys.arrowright?1:0);
 
   const s=phone?steer:keySteer;
+  const accelerate=phone?gas:(keys.w||keys.arrowup);
+  const braking=phone?brake:(keys.s||keys.arrowdown);
 
-  const accelerating=phone
-   ?phoneGas
-   :(keys.w||keys.arrowup);
-
-  const braking=phone
-   ?phoneBrake
-   :(keys.s||keys.arrowdown);
-
-  speed+=(accelerating?17:-2.8)*dt;
-
+  speed+=(accelerate?17:-3)*dt;
   if(braking)speed-=27*dt;
-
   speed=Math.max(0,Math.min(62,speed));
 
-  // Barcha 4 yo'lak bo'ylab harakatlanish
-  carX+=s*8.0*dt;
+  // 4 yo'lakda erkin harakat
+  carX+=s*8*dt;
   carX=Math.max(-9.3,Math.min(9.3,carX));
-
   steering.rotation.z=-s*.62;
 
   const move=speed*dt;
 
-  // Yo'l harakati
-  for(const seg of roadParts){
+  roads.forEach(seg=>{
    seg.position.z+=move;
+   if(seg.position.z>SEG)seg.position.z-=SEG*COUNT;
+  });
 
-   if(seg.position.z>SEG)
-    seg.position.z-=SEG*COUNT;
-  }
-
-  // Boshqa mashinalarning harakati
   for(const t of traffic){
+   t.g.position.z+=t.direction===1
+    ?(speed-t.v)*dt
+    :(speed+t.v)*dt;
 
-   if(t.direction===1){
-    // Biz bilan bir yo'nalishda ketayotgan mashinalar
-    t.g.position.z+=(speed-t.v)*dt;
-   }else{
-    // Qarshi yo'nalishdan kelayotgan mashinalar
-    t.g.position.z+=(speed+t.v)*dt;
-   }
-
-   if(t.g.position.z>18){
-    const lanes=t.direction===1
-     ?lanesForward
-     :lanesReverse;
-
+   if(t.g.position.z>20){
+    const lanes=t.direction===1?forward:reverse;
     t.g.position.z=-SEG*COUNT-Math.random()*100;
-
-    t.g.position.x=lanes[
-     Math.floor(Math.random()*lanes.length)
-    ];
+    t.g.position.x=lanes[Math.floor(Math.random()*2)];
    }
 
-   // To'qnashuv
    if(
-    Math.abs(t.g.position.z)<3.0 &&
-    Math.abs(t.g.position.x-carX)<2.05 &&
+    Math.abs(t.g.position.z)<3.0&&
+    Math.abs(t.g.position.x-carX)<2.0&&
     speed>3
    ){
     crashed=true;
-    speed=0;
-    crackGroup.visible=true;
-
-    $('crash').style.display='grid';
-    $('phoneStatus').textContent='Avariya! O‘yin tugadi';
+    $("crash").style.display="grid";
+    $("phoneStatus").textContent="Avariya!";
     break;
    }
   }
@@ -810,14 +538,13 @@ function game(){
   camera.position.x+=(carX-camera.position.x)*Math.min(1,dt*4);
   camera.rotation.set(0,0,0);
 
-  $('speed').textContent=Math.round(speed*3.6);
-
+  $("speed").textContent=Math.round(speed*3.6);
   renderer.render(scene,camera);
  }
 
  animate();
 
- addEventListener('resize',()=>{
+ addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
